@@ -1,0 +1,36 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="autoftbq_mcp"
+version="0.1.0-alpha.1-neoforge-1.21.1"
+displayName="AutoFTBQ MCP"
+authors="Bluelgin / AutoFTBQ"
+description='''
+A local MCP runtime for safe, live FTB Quests authoring by external AI agents.
+'''
+
+[[mixins]]
+config="autoftbq_mcp.mixins.json"
+
+[[dependencies.autoftbq_mcp]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.autoftbq_mcp]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.autoftbq_mcp]]
+modId="ftbquests"
+type="required"
+versionRange="[2101.0.0,2102.0.0)"
+ordering="AFTER"
+side="BOTH"

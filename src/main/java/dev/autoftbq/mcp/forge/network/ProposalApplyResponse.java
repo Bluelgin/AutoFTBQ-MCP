@@ -1,13 +1,22 @@
 package dev.autoftbq.mcp.forge.network;
+import dev.autoftbq.mcp.AutoFTBQMcpMod;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.codec.StreamCodec;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
 
-import java.util.function.Supplier;
 
 public record ProposalApplyResponse(String requestId, String proposalId, boolean success, String status,
-                                    String message, String bookRevision, String idMapJson) {
-    static void encode(ProposalApplyResponse value, FriendlyByteBuf buffer) {
+                                    String message, String bookRevision, String idMapJson) implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<ProposalApplyResponse> TYPE = new CustomPacketPayload.Type<>(
+            ResourceLocation.fromNamespaceAndPath(AutoFTBQMcpMod.MOD_ID, "proposal_apply_response"));
+    public static final StreamCodec<FriendlyByteBuf, ProposalApplyResponse> STREAM_CODEC = StreamCodec.of(ProposalApplyResponse::encode, ProposalApplyResponse::decode);
+
+    @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    static void encode(FriendlyByteBuf buffer, ProposalApplyResponse value) {
         buffer.writeUtf(value.requestId, 100);
         buffer.writeUtf(value.proposalId, 100);
         buffer.writeBoolean(value.success);
@@ -24,9 +33,7 @@ public record ProposalApplyResponse(String requestId, String proposalId, boolean
         );
     }
 
-    static void handle(ProposalApplyResponse value, Supplier<NetworkEvent.Context> supplied) {
-        NetworkEvent.Context context = supplied.get();
+    static void handle(ProposalApplyResponse value, IPayloadContext context) {
         context.enqueueWork(() -> ForgeMcpNetwork.completeApply(value));
-        context.setPacketHandled(true);
     }
 }

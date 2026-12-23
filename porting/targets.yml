@@ -22,13 +22,13 @@ targets:
     game_smoke: not_run
     build_path: none
     evidence: none
-  - id: neoforge-1.21.1-ftbq-tbd
+  - id: neoforge-1.21.1-ftbq-2101
     minecraft: "1.21.1"
     loader: neoforge
-    ftb_quests: unknown
-    java: unknown
-    status: proposed
-    build: not_run
-    game_smoke: not_run
-    build_path: none
-    evidence: none
+    ftb_quests: "2101.x"
+    java: "21"
+    status: experimental
+    build: passed
+    game_smoke: passed
+    build_path: "."
+    evidence: "Community AI-assisted port: in-game client smoke on NeoForge 21.1.268 + FTB Quests 2101.1.39 (MCP read + write + revision guard + undo); Gradle target and dedicated-server smoke still outstanding"

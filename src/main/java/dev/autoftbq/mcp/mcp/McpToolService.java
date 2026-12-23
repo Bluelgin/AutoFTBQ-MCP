@@ -23,7 +23,7 @@ public final class McpToolService {
 
     public JsonObject invoke(String name, JsonObject args) {
         final JsonObject arguments = args == null ? new JsonObject() : args;
-        return switch (name) {
+        JsonObject result = switch (name) {
             case "autoftbq.health" -> health();
             case "minecraft.capabilities" -> client(() -> adapter().query("inspect_game_data", withKind(new JsonObject(), "capabilities")));
             case "minecraft.search_registry" -> searchRegistry(arguments);
@@ -83,6 +83,57 @@ public final class McpToolService {
             case "ftbq.transaction_abort" -> transactions.abort(required(arguments, "transaction_id"));
             default -> error("unknown_tool", "Unknown tool: " + name);
         };
+        return alignWithServer(name, result);
+    }
+
+    /**
+     * FTBQ 2101 client and server copies of the quest book do not serialize to
+     * identical bytes, so the client-side content hash can differ from the
+     * server-side revision used by the write guard. The server value is the
+     * authoritative one; align the read responses with it.
+     */
+    private JsonObject alignWithServer(String toolName, JsonObject result) {
+        if (result == null || "autoftbq.health".equals(toolName) || !hasServerStateField(result)) {
+            return result;
+        }
+        try {
+            ServerSecurityState security = awaitServer(
+                    () -> GamePlatform.serverGateway().probeServer(), 8);
+            String revision = security.bookRevision();
+            if (revision != null && !revision.isBlank() && !"unavailable".equals(revision)) {
+                replaceServerState(result, revision, security.canEdit());
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
+    private static boolean hasServerStateField(JsonElement element) {
+        if (element == null) return false;
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                if (hasServerStateField(child)) return true;
+            }
+        } else if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            if (object.has("book_revision") || object.has("can_edit")) return true;
+            for (var entry : object.entrySet()) {
+                if (hasServerStateField(entry.getValue())) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void replaceServerState(JsonElement element, String revision, boolean canEdit) {
+        if (element == null) return;
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) replaceServerState(child, revision, canEdit);
+        } else if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            if (object.has("book_revision")) object.addProperty("book_revision", revision);
+            if (object.has("can_edit")) object.addProperty("can_edit", canEdit);
+            for (var entry : object.entrySet()) replaceServerState(entry.getValue(), revision, canEdit);
+        }
     }
 
     private JsonObject health() {
