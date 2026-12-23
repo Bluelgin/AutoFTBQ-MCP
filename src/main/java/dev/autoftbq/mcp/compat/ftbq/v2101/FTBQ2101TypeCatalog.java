@@ -1,4 +1,4 @@
-package dev.autoftbq.mcp.compat.ftbq.v2001;
+package dev.autoftbq.mcp.compat.ftbq.v2101;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -16,8 +16,8 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Map;
 
-public final class FTBQ2001TypeCatalog {
-    private FTBQ2001TypeCatalog() {}
+public final class FTBQ2101TypeCatalog {
+    private FTBQ2101TypeCatalog() {}
 
     public static JsonObject list(String kind) {
         JsonObject result = new JsonObject();
@@ -85,7 +85,7 @@ public final class FTBQ2001TypeCatalog {
 
         CompoundTag defaults = new CompoundTag();
         try {
-            value.writeData(defaults);
+            value.writeData(defaults, FTBQ2101ClientAccess.registry());
             result.addProperty("defaults_snbt", defaults.toString());
             result.addProperty("defaults_status", "ok");
         } catch (Throwable error) {

@@ -1,15 +1,15 @@
 package dev.autoftbq.mcp.forge;
 
 import dev.autoftbq.mcp.platform.ModEnvironment;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.nio.file.Path;
 
 public final class ForgeModEnvironment implements ModEnvironment {
     @Override
     public String loaderId() {
-        return "forge";
+        return "neoforge";
     }
 
     @Override

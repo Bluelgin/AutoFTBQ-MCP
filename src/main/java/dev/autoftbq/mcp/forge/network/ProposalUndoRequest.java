@@ -1,15 +1,23 @@
 package dev.autoftbq.mcp.forge.network;
+import dev.autoftbq.mcp.AutoFTBQMcpMod;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.codec.StreamCodec;
 
-import dev.autoftbq.mcp.compat.ftbq.v2001.FTBQ2001ProposalExecutor;
+import dev.autoftbq.mcp.compat.ftbq.v2101.FTBQ2101ProposalExecutor;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
 
-import java.util.function.Supplier;
 
-public record ProposalUndoRequest(String requestId, String proposalId, String expectedBookRevision) {
-    static void encode(ProposalUndoRequest value, FriendlyByteBuf buffer) {
+public record ProposalUndoRequest(String requestId, String proposalId, String expectedBookRevision) implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<ProposalUndoRequest> TYPE = new CustomPacketPayload.Type<>(
+            ResourceLocation.fromNamespaceAndPath(AutoFTBQMcpMod.MOD_ID, "proposal_undo_request"));
+    public static final StreamCodec<FriendlyByteBuf, ProposalUndoRequest> STREAM_CODEC = StreamCodec.of(ProposalUndoRequest::encode, ProposalUndoRequest::decode);
+
+    @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    static void encode(FriendlyByteBuf buffer, ProposalUndoRequest value) {
         buffer.writeUtf(value.requestId, 100);
         buffer.writeUtf(value.proposalId, 100);
         buffer.writeUtf(value.expectedBookRevision, 128);
@@ -19,20 +27,15 @@ public record ProposalUndoRequest(String requestId, String proposalId, String ex
         return new ProposalUndoRequest(buffer.readUtf(100), buffer.readUtf(100), buffer.readUtf(128));
     }
 
-    static void handle(ProposalUndoRequest value, Supplier<NetworkEvent.Context> supplied) {
-        NetworkEvent.Context context = supplied.get();
+    static void handle(ProposalUndoRequest value, IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayer player = context.getSender();
-            if (player == null) return;
-            var result = FTBQ2001ProposalExecutor.undo(
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            var result = FTBQ2101ProposalExecutor.undo(
                     player, value.proposalId, value.expectedBookRevision);
-            ForgeMcpNetwork.CHANNEL.send(
-                    PacketDistributor.PLAYER.with(() -> player),
-                    new ProposalUndoResponse(
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new ProposalUndoResponse(
                             value.requestId, value.proposalId, result.success(), result.status(),
                             result.message(), result.bookRevision())
             );
         });
-        context.setPacketHandled(true);
     }
 }

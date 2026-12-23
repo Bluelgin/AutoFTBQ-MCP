@@ -1,23 +1,31 @@
 package dev.autoftbq.mcp.forge.network;
+import dev.autoftbq.mcp.AutoFTBQMcpMod;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.codec.StreamCodec;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.autoftbq.mcp.compat.ftbq.v2001.FTBQ2001ServerSecurity;
+import dev.autoftbq.mcp.compat.ftbq.v2101.FTBQ2101ServerSecurity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Supplier;
 
-public record GameDataRequest(String nonce, String arguments) {
-    static void encode(GameDataRequest value, FriendlyByteBuf buffer) {
+public record GameDataRequest(String nonce, String arguments) implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<GameDataRequest> TYPE = new CustomPacketPayload.Type<>(
+            ResourceLocation.fromNamespaceAndPath(AutoFTBQMcpMod.MOD_ID, "game_data_request"));
+    public static final StreamCodec<FriendlyByteBuf, GameDataRequest> STREAM_CODEC = StreamCodec.of(GameDataRequest::encode, GameDataRequest::decode);
+
+    @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    static void encode(FriendlyByteBuf buffer, GameDataRequest value) {
         buffer.writeUtf(value.nonce, 100);
         buffer.writeUtf(value.arguments, 8192);
     }
@@ -26,15 +34,13 @@ public record GameDataRequest(String nonce, String arguments) {
         return new GameDataRequest(buffer.readUtf(100), buffer.readUtf(8192));
     }
 
-    static void handle(GameDataRequest value, Supplier<NetworkEvent.Context> supplied) {
-        NetworkEvent.Context context = supplied.get();
+    static void handle(GameDataRequest value, IPayloadContext context) {
         context.enqueueWork(() -> {
-            var player = context.getSender();
-            if (player == null) return;
+            if (!(context.player() instanceof ServerPlayer player)) return;
 
             JsonObject result;
             try {
-                if (!FTBQ2001ServerSecurity.snapshot(player).canEdit()) {
+                if (!FTBQ2101ServerSecurity.snapshot(player).canEdit()) {
                     result = base("minecraft_server_runtime", "authoring_permission_required");
                     result.addProperty("status", "permission_denied");
                 } else {
@@ -52,12 +58,9 @@ public record GameDataRequest(String nonce, String arguments) {
                 result.addProperty("message", "The requested server-side game data could not be read.");
             }
 
-            ForgeMcpNetwork.CHANNEL.send(
-                    PacketDistributor.PLAYER.with(() -> player),
-                    new GameDataResponse(value.nonce, result.toString())
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new GameDataResponse(value.nonce, result.toString())
             );
         });
-        context.setPacketHandled(true);
     }
 
     private static JsonObject registryPage(net.minecraft.server.MinecraftServer server, JsonObject args) {
@@ -190,7 +193,7 @@ public record GameDataRequest(String nonce, String arguments) {
         }
 
         var resource = server.getResourceManager().getResource(
-                new ResourceLocation(id.getNamespace(), dataset + "/" + id.getPath() + ".json")
+                ResourceLocation.fromNamespaceAndPath(id.getNamespace(), dataset + "/" + id.getPath() + ".json")
         );
         result.addProperty("id", id.toString());
         result.addProperty("dataset", dataset);

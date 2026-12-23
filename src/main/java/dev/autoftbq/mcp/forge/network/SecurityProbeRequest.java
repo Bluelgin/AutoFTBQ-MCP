@@ -1,15 +1,23 @@
 package dev.autoftbq.mcp.forge.network;
+import dev.autoftbq.mcp.AutoFTBQMcpMod;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.codec.StreamCodec;
 
-import dev.autoftbq.mcp.compat.ftbq.v2001.FTBQ2001ServerSecurity;
+import dev.autoftbq.mcp.compat.ftbq.v2101.FTBQ2101ServerSecurity;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
 
-import java.util.function.Supplier;
 
-public record SecurityProbeRequest(String nonce) {
-    static void encode(SecurityProbeRequest value, FriendlyByteBuf buffer) {
+public record SecurityProbeRequest(String nonce) implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<SecurityProbeRequest> TYPE = new CustomPacketPayload.Type<>(
+            ResourceLocation.fromNamespaceAndPath(AutoFTBQMcpMod.MOD_ID, "security_probe_request"));
+    public static final StreamCodec<FriendlyByteBuf, SecurityProbeRequest> STREAM_CODEC = StreamCodec.of(SecurityProbeRequest::encode, SecurityProbeRequest::decode);
+
+    @Override public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    static void encode(FriendlyByteBuf buffer, SecurityProbeRequest value) {
         buffer.writeUtf(value.nonce, 100);
     }
 
@@ -17,20 +25,15 @@ public record SecurityProbeRequest(String nonce) {
         return new SecurityProbeRequest(buffer.readUtf(100));
     }
 
-    static void handle(SecurityProbeRequest value, Supplier<NetworkEvent.Context> supplied) {
-        NetworkEvent.Context context = supplied.get();
+    static void handle(SecurityProbeRequest value, IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayer player = context.getSender();
-            if (player == null) {
+            if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            var snapshot = FTBQ2001ServerSecurity.snapshot(player);
-            ForgeMcpNetwork.CHANNEL.send(
-                    PacketDistributor.PLAYER.with(() -> player),
-                    new SecurityProbeResponse(
+            var snapshot = FTBQ2101ServerSecurity.snapshot(player);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new SecurityProbeResponse(
                             value.nonce, snapshot.canEdit(), snapshot.bookRevision())
             );
         });
-        context.setPacketHandled(true);
     }
 }
